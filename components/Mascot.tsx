@@ -8,8 +8,8 @@ import type { MascotState } from "@/lib/bag";
  * idle · hungry (drag near) · gulp (captured) · chewing (digest, fill = progress) · full (backlog)
  * burp (genome ready, shows style chip) · confused (low confidence / failed) · sleeping (paused/offline).
  */
-export function Mascot({ state, progress = 0, queue = 0, chip, size = 96, reduced = false, lean = 0 }: {
-  state: MascotState; progress?: number; queue?: number; chip?: string; size?: number; reduced?: boolean; lean?: number;
+export function Mascot({ state, progress = 0, queue = 0, chip, size = 96, reduced = false, lean = 0, chipAlign = "right" }: {
+  state: MascotState; progress?: number; queue?: number; chip?: string; size?: number; reduced?: boolean; lean?: number; chipAlign?: "right" | "center";
 }) {
   const body = useAnimationControls();
   const [blink, setBlink] = useState(false);
@@ -86,7 +86,7 @@ export function Mascot({ state, progress = 0, queue = 0, chip, size = 96, reduce
       <AnimatePresence>
         {chip && (state === "burp" || state === "confused") && (
           <motion.div key={chip} initial={{ opacity: 0, y: 6, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4 }} transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            className={`absolute bottom-full mb-2 right-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-medium shadow-lg pointer-events-none ${state === "confused" ? "bg-warn text-accent-ink" : "bg-ink text-bg"}`}>
+            className={`absolute bottom-full mb-2 ${chipAlign === "center" ? "left-1/2 -translate-x-1/2" : "right-0"} whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-medium shadow-lg pointer-events-none ${state === "confused" ? "bg-warn text-accent-ink" : "bg-ink text-bg"}`}>
             {chip}
           </motion.div>
         )}

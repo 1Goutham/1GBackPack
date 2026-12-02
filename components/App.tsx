@@ -114,7 +114,7 @@ export default function App() {
             ]} />
           </nav>
           <div className="flex items-center gap-1 ml-auto">
-            <Button variant="primary" onClick={actions.openFiles} className="hidden sm:inline-flex"><FolderOpen size={15} /> Throw</Button>
+            <Button variant="primary" onClick={actions.openFiles} aria-label="Throw files"><FolderOpen size={15} /><span className="max-sm:hidden">Throw</span></Button>
             <Button aria-label="Throw a URL" onClick={actions.openUrl}><Link2 size={16} /></Button>
             <Button aria-label="Record screen (Ctrl+Shift+B)" title="Record up to 30s (Ctrl+Shift+B)" onClick={() => capture("record")}><Video size={16} /></Button>
             <Button aria-label="Settings" onClick={() => { setView("settings"); setOpenId(null); }} className={view === "settings" ? "text-ink bg-raised" : ""}><Cog size={16} /></Button>
@@ -189,6 +189,8 @@ function FloatingBag({ actions }: { actions: { openFiles: () => void; capture: (
   const [menu, setMenu] = useState(false);
   const [side, setSide] = useState<"right" | "left">("right");
   const [lean, setLean] = useState(0);
+  const [small, setSmall] = useState(false);
+  useEffect(() => { const m = matchMedia("(max-width: 640px)"); const f = () => setSmall(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
   const ref = useRef<HTMLDivElement>(null);
   const [, force] = useState(0);
   useEffect(() => { if (s.flash) { const t = setTimeout(() => force((x) => x + 1), Math.max(0, s.flash.until - Date.now()) + 30); return () => clearTimeout(t); } }, [s.flash]);
@@ -230,7 +232,7 @@ function FloatingBag({ actions }: { actions: { openFiles: () => void; capture: (
         })}
       </AnimatePresence>
       <button onClick={() => setMenu((m) => !m)} aria-label="Bag menu (right-click)" className="block">
-        <Mascot state={st} progress={s.current?.progress ?? 0} queue={s.queue.length} chip={chip} reduced={s.settings.reducedMotion} lean={lean} />
+        <Mascot state={st} progress={s.current?.progress ?? 0} queue={s.queue.length} chip={chip} reduced={s.settings.reducedMotion} lean={lean} size={small ? 64 : 96} />
       </button>
       {s.current && <div className="mono absolute -bottom-4 right-0 text-[10px] text-muted whitespace-nowrap">{s.current.pass} · {(s.current.progress * 100).toFixed(0)}%</div>}
     </motion.div>

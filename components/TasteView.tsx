@@ -13,7 +13,8 @@ import { Button, Code, Empty, Meter } from "./ui";
 const FAMILY_COLOURS = ["#ff8a3d", "#86a9ff", "#7fd7a2", "#f3c453", "#ff7066", "#c79bff", "#5ad1d6", "#ffb07a", "#a3e05a", "#ff9ad5"];
 
 export function TasteView({ onOpen }: { onOpen: (id: string) => void }) {
-  const refs = useBag((s) => s.refs.filter((r) => r.genome));
+  const all = useBag((s) => s.refs);
+  const refs = useMemo(() => all.filter((r) => r.genome), [all]);
   const profile = useMemo(() => tasteProfile(refs), [refs]);
   if (!refs.length || !profile) return <Empty icon={<MapIcon size={28} />} title="Your taste map is empty">Throw a few references. The map clusters them by style, palette, layout and motion, and taste.md learns what you keep, rebuild and reject.</Empty>;
   const md = tasteMd(profile);

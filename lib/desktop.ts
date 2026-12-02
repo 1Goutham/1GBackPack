@@ -8,4 +8,12 @@ export interface DesktopBridge {
   saveFile?: (name: string, data: string | ArrayBuffer) => Promise<string | null>;
   snapshotPath?: () => Promise<string>;
   toggleFloating?: (on: boolean) => void;
+  // floating bag window
+  floatThrow?: (p: { data: ArrayBuffer; mime: string; name: string; via?: "drop"; sourceUrl?: string }) => void;
+  floatOpen?: () => void;
+  floatMenu?: () => void;
+  mascot?: (m: MascotMsg) => void;
+  onMascot?: (cb: (m: MascotMsg) => void) => void;
 }
+
+export interface MascotMsg { state: string; progress: number; queue: number; chip?: string; reduced: boolean }

@@ -70,10 +70,26 @@ export async function boot() {
   window.addEventListener("offline", () => set({ online: false }));
   const d = desktop();
   d?.onThrow?.(async (p) => {
+    if (p.mime === "text/uri-list") { await throwUrl(p.sourceUrl ?? new TextDecoder().decode(p.data)); return; }
     const blob = new Blob([p.data], { type: p.mime });
     await throwBlob(blob, p.name, { via: p.via ?? "drop", capturedAt: Date.now(), sourceUrl: p.sourceUrl });
   });
   d?.onCapture?.(() => window.dispatchEvent(new CustomEvent("bagpack:capture")));
+  if (d?.mascot) {
+    // Mirror the bag's status to the floating desktop window.
+    let last = "";
+    const send = () => {
+      const m = { state: mascotState(state), progress: state.current?.progress ?? 0, queue: state.queue.length, chip: state.flash && state.flash.until > Date.now() ? state.flash.label : undefined, reduced: state.settings.reducedMotion };
+      const key = JSON.stringify({ ...m, progress: Math.round(m.progress * 20) });
+      if (key !== last) { last = key; d.mascot!(m); }
+    };
+    listeners.add(send);
+    setInterval(send, 400); // flashes expire on time, not on events
+  }
+  // PWA share target (phone share sheet): ?url= or ?text= containing a link.
+  const q = new URLSearchParams(location.search);
+  const shared = q.get("url") || q.get("text")?.match(/https?:\/\/\S+/)?.[0];
+  if (shared) { history.replaceState(null, "", location.pathname); throwUrl(shared); }
   syncSnapshot();
   pump();
 }
@@ -239,7 +255,7 @@ async function digest(id: string) {
   });
   set({ flash: lowConf
     ? { kind: "confused", label: "low confidence — add a hint", until: Date.now() + 2600 }
-    : { kind: "burp", label: `${genome.lineage.family.value}${genome.stack[0] ? ` · ${genome.stack[0].name} ${genome.stack[0].confidence}` : ""}`, until: Date.now() + 3200 } });
+    : { kind: "burp", label: `${genome.lineage.family.value}${genome.stack[0] && genome.stack[0].confidence >= 0.4 ? ` · ${genome.stack[0].name} ${genome.stack[0].confidence}` : ""}`, until: Date.now() + 3200 } });
   syncSnapshot();
 }
 

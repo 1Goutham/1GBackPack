@@ -229,18 +229,21 @@ function trackRegion(L: Float32Array[], t: number[], w: number, r: Region): Moti
     return { x: sx / (m || 1), y: sy / (m || 1), m };
   });
   const endC = cen[n - 1];
-  const visible = (k: number) => cen[k].m > endC.m * 0.06;
+  // Noise floor (compression artefacts) from the quietest early frames, subtracted from mass.
+  const base = [...cen.slice(0, Math.max(3, s + 1)).map((c) => c.m)].sort((a, b) => a - b)[0] ?? 0;
+  const massP = (k: number) => Math.max(0, Math.min(1, (cen[k].m - base) / Math.max(1e-6, endC.m - base)));
+  const visible = (k: number) => massP(k) > 0.06;
   const firstVis = cen.findIndex((_, k) => k >= s && visible(k));
   const startC = cen[Math.max(s, firstVis)];
   const dx = endC.x - startC.x, dy = endC.y - startC.y;
   const travel = Math.hypot(dx, dy);
   const moved = travel > 0.8;
-  const faded = cen[s].m < endC.m * 0.5;
+  const faded = massP(s) < 0.5;
   // Progress: position along the travel axis when it moves (exact for transforms); otherwise
   // 1 − distance-to-final (works for opacity / colour).
   const prog = (k: number) => {
     // Fading in: ink mass relative to the final frame is exactly linear in opacity.
-    if (faded) return Math.max(0, Math.min(1, cen[k].m / (endC.m || 1)));
+    if (faded) return massP(k);
     if (moved) {
       if (!visible(k)) return 0;
       const c = cen[k];
@@ -249,7 +252,8 @@ function trackRegion(L: Float32Array[], t: number[], w: number, r: Region): Moti
     return Math.max(0, Math.min(1, 1 - D[k] / D[s]));
   };
   // When the element starts invisible and moving, the true start is one frame before it shows.
-  const s0 = faded ? Math.max(0, cen.findIndex((c) => c.m > endC.m * 0.01) - 1) : s;
+  // Onset = last frame still at the noise floor before progress clearly starts (> 3%).
+  const s0 = faded ? Math.max(0, cen.findIndex((_, k) => massP(k) > 0.03) - 1) : s;
   const tStart = t[s0], tEnd = t[Math.min(n - 1, e + 3)];
   const pts: { t: number; p: number }[] = [];
   for (let k = s0; k < n && t[k] <= tEnd + 400; k++) pts.push({ t: t[k] - tStart, p: prog(k) });

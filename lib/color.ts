@@ -88,7 +88,7 @@ export function mixHex(a: string, b: string, t: number) {
 }
 
 const HUES: [number, string][] = [
-  [20, "red"], [45, "coral"], [70, "orange"], [95, "amber"], [110, "yellow"], [135, "lime"],
+  [35, "red"], [50, "coral"], [70, "orange"], [95, "amber"], [110, "yellow"], [135, "lime"],
   [160, "green"], [185, "teal"], [215, "cyan"], [245, "blue"], [275, "indigo"], [300, "violet"],
   [330, "magenta"], [355, "pink"], [380, "red"],
 ];

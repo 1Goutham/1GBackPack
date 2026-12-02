@@ -16,23 +16,15 @@
     "dist:win": "npm run build:desktop && electron-builder --win",
     "dist:linux": "npm run build:desktop && electron-builder --linux",
     "dist:mac": "npm run build:desktop && electron-builder --mac",
-    "mcp": "node mcp/server.mjs",
+    "mcp": "node mcp/dist/server.mjs",
     "bench": "esbuild bench/run.ts --bundle --platform=node --outfile=.bench/run.cjs --external:pngjs --log-level=warning && node .bench/run.cjs",
-    "bench:fixtures": "node scripts/shoot.cjs && node scripts/record-motion.cjs"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "framer-motion": "^14.14.0",
-    "idb": "^8.0.4",
-    "jszip": "^3.10.2",
-    "lucide-react": "^1.86.0",
-    "next": "16.4.6",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "bench:fixtures": "node scripts/shoot.cjs && node scripts/record-motion.cjs",
+    "build:mcp": "esbuild mcp/server.ts --bundle --platform=node --format=esm --target=node20 --outfile=mcp/dist/server.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\" --log-level=warning",
+    "dist:win:portable": "npm run build:desktop && electron-builder --win portable --x64 -c.win.signAndEditExecutable=false"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22",
     "@types/pngjs": "^6.0.5",
@@ -42,8 +34,72 @@
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.12",
+    "framer-motion": "^14.14.0",
+    "idb": "^8.0.4",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.86.0",
+    "next": "16.4.6",
     "pngjs": "^7.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  },
+  "productName": "1GBagpack",
+  "build": {
+    "appId": "space.1goutham.bagpack",
+    "productName": "1GBagpack",
+    "copyright": "GouthamG",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "out/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "1GBagpack-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "1GBagpack-Portable-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.graphics-design",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Graphics",
+      "icon": "build/icon.png"
+    }
   }
 }

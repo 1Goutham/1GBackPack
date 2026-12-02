@@ -67,13 +67,14 @@ export async function sampleVideo(blob: Blob, onProgress?: (f: number) => void):
   const c = canvas(fw, fh), ctx = c.getContext("2d", { willReadFrequently: true })!;
   const frames: Frame[] = [];
   let poster: Raster | null = null;
-  const posterAt = Math.min(dur * 0.35, Math.max(0, dur - 0.1));
+  // Poster = the settled final state (most UI reels end on the finished layout).
+  const posterAt = Math.max(0, dur - 0.15);
   for (let i = 0; i < n; i++) {
     const t = (i / fps);
     await seek(v, t);
     ctx.drawImage(v, 0, 0, fw, fh);
     frames.push({ t: t * 1000, r: { w: fw, h: fh, data: ctx.getImageData(0, 0, fw, fh).data } });
-    if (!poster && t >= posterAt) {
+    if (!poster && (t >= posterAt || i === n - 1)) {
       const pw = Math.min(1440, v.videoWidth), ph = Math.round((v.videoHeight / v.videoWidth) * pw);
       const pc = canvas(pw, ph), px = pc.getContext("2d", { willReadFrequently: true })!;
       px.drawImage(v, 0, 0, pw, ph);

@@ -15,7 +15,8 @@ type Weights = Record<Dim, number>;
 const even = (): Weights => ({ layout: 50, colour: 50, type: 50, motion: 50, material: 50 });
 
 export function BlendView({ onRebuild }: { onRebuild: (id: string) => void }) {
-  const refs = useBag((s) => s.refs.filter((r) => r.genome && r.kind !== "blend"));
+  const all = useBag((s) => s.refs);
+  const refs = useMemo(() => all.filter((r) => r.genome && r.kind !== "blend"), [all]);
   const [picked, setPicked] = useState<{ id: string; w: Weights }[]>([]);
 
   const inputs = picked.map((p) => ({ ref: refs.find((r) => r.id === p.id)!, w: p.w })).filter((x) => x.ref);
