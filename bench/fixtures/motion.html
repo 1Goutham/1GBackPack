@@ -1,0 +1,9 @@
+<!doctype html><html><head><style>
+body{margin:0;width:1280px;height:720px;background:#101418;font-family:Arial,sans-serif;overflow:hidden}
+h1{color:#eef;font-size:56px;margin:80px 80px 40px}
+.row{display:flex;gap:28px;padding:0 80px}
+.c{flex:1;height:300px;border-radius:24px;background:#2b6cff;opacity:0;transform:translateY(120px);
+  animation:rise 700ms cubic-bezier(0.22,1,0.36,1) forwards}
+.c:nth-child(1){animation-delay:600ms}.c:nth-child(2){animation-delay:750ms;background:#ff5d8f}.c:nth-child(3){animation-delay:900ms;background:#ffc93c}
+@keyframes rise{to{opacity:1;transform:none}}
+</style></head><body><h1>Staggered reveal</h1><div class="row"><div class="c"></div><div class="c"></div><div class="c"></div></div></body></html>

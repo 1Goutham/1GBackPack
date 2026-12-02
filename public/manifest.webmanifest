@@ -1,0 +1,11 @@
+{
+  "name": "1GBagpack",
+  "short_name": "Bagpack",
+  "description": "Throw any visual reference in the bag. Get the recipe back.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#14110e",
+  "theme_color": "#14110e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "share_target": { "action": "./", "method": "GET", "params": { "url": "url", "text": "text", "title": "title" } }
+}

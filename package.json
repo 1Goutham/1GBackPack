@@ -1,0 +1,49 @@
+{
+  "name": "1gbagpack",
+  "version": "0.1.0",
+  "private": true,
+  "description": "1GBagpack - a design-intelligence engine. Throw any visual reference in the bag, get back a verified, machine-readable recipe to rebuild it.",
+  "author": "GouthamG",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "build:desktop": "cross-env BUILD_TARGET=desktop next build",
+    "electron:dev": "cross-env ELECTRON_START_URL=http://localhost:3000 electron .",
+    "electron:start": "electron .",
+    "dist:win": "npm run build:desktop && electron-builder --win",
+    "dist:linux": "npm run build:desktop && electron-builder --linux",
+    "dist:mac": "npm run build:desktop && electron-builder --mac",
+    "mcp": "node mcp/server.mjs",
+    "bench": "esbuild bench/run.ts --bundle --platform=node --outfile=.bench/run.cjs --external:pngjs --log-level=warning && node .bench/run.cjs",
+    "bench:fixtures": "node scripts/shoot.cjs && node scripts/record-motion.cjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "framer-motion": "^14.14.0",
+    "idb": "^8.0.4",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.86.0",
+    "next": "16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "cross-env": "^7.0.3",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.12",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}
