@@ -7,7 +7,7 @@ Drop a screenshot, a screen recording or a URL. 1GBagpack measures its **Design 
 Everything runs on your machine and costs $0. A model is optional: local Ollama, or your own Claude key.
 
 - **Web app** (Next.js 16) deploys to Vercel.
-- **Desktop app** (Electron) ships as a Windows `.exe` (plus macOS and Linux builds), with a floating always-on-top bag and a global hotkey.
+- **Desktop app** (Electron, Windows `.exe` + macOS/Linux): a floating bag that stays on your screen over Pinterest or any app. Drop inspiration on it without opening anything.
 - **MCP server** gives Claude Code, Claude Desktop or Cursor access to your bag and your taste.
 
 ---
@@ -44,11 +44,17 @@ CI (`.github/workflows/build.yml`) builds `1GBagpack-Setup-x.y.z.exe` (installer
 
 To build locally on Windows: `npm ci && npm run dist:win`. The builds aren't code-signed yet, so SmartScreen will warn. SignPath Foundation offers free signing for open-source projects.
 
-Desktop extras over the web app:
-- **Floating bag**: a 96 px always-on-top window that accepts drops from any app. Double-click opens the bag; right-click opens the menu.
-- **Ctrl/Cmd+Shift+B** records up to 30 s of screen system-wide, which is how reels get in.
-- **Real URL capture**: a hidden Chromium window renders the page, screenshots it and reads the computed CSS and live DOM. That gives the true tokens, not just pixels.
-- **Agent sync**: the bag snapshot is mirrored to `%APPDATA%/1GBagpack/bag.json`, and `bag_throw` drops files into `…/inbox`, which the app digests.
+### The floating bag (desktop)
+
+The bag is the app. After install it sits on your screen above every window, including Chrome with Pinterest open, Figma and full-screen video. It starts at login and lives in the tray.
+
+- **Throw without leaving Pinterest.** Drag a pin's image onto the bag. It downloads the original resolution (Pinterest thumbnails are upgraded to `/originals/`) and keeps the pin URL as provenance. Files from Finder or Explorer, links, Behance and Dribbble images work the same way.
+- **The bag digests in the background.** It gulps, chews (fill = progress) and burps the style name (e.g. “Dark SaaS glow · 0.90”). The full app window is never brought forward.
+- **Click** the bag to peek at your last throws with style and confidence, plus Paste, Record, Pause and Open. **Double-click** opens the full bag. **Drag** moves it anywhere; it snaps to the screen edge and remembers its spot. **Right-click** opens the menu.
+- **Ctrl/Cmd+Shift+V** throws whatever is on the clipboard (a copied image or a link). **Ctrl/Cmd+Shift+B** starts or stops a screen recording (up to 30 s). Both work system-wide.
+- Closing the full window only hides it. Quit from the tray. **Start at login** is on by default and can be toggled in the tray menu.
+- Thrown URLs are captured in a hidden real Chromium window (screenshot + computed CSS + live DOM), so you get the true tokens, not just pixels.
+- **Agent sync:** the bag snapshot is mirrored to `%APPDATA%/1GBagpack/bag.json`, and `bag_throw` drops files into `…/inbox`.
 
 ## MCP server (agents)
 

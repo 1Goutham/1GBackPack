@@ -25,11 +25,12 @@ interface State {
   online: boolean;
   settings: Settings;
   toast: { text: string; tone: "info" | "error" | "ok"; id: number } | null;
+  recording: number | null; // seconds into a screen recording, or null
 }
 
 let state: State = {
   ready: false, refs: [], queue: [], current: null, hungry: false, flash: null, paused: false, online: true,
-  settings: DEFAULT_SETTINGS, toast: null,
+  settings: DEFAULT_SETTINGS, toast: null, recording: null,
 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State> | ((s: State) => Partial<State>)) => {
@@ -75,16 +76,27 @@ export async function boot() {
     await throwBlob(blob, p.name, { via: p.via ?? "drop", capturedAt: Date.now(), sourceUrl: p.sourceUrl });
   });
   d?.onCapture?.(() => window.dispatchEvent(new CustomEvent("bagpack:capture")));
+  d?.onPause?.((v) => setPaused(v));
+  d?.onOpenRef?.((id) => window.dispatchEvent(new CustomEvent("bagpack:open", { detail: id })));
   if (d?.mascot) {
-    // Mirror the bag's status to the floating desktop window.
+    // Mirror the bag's status (and the last few throws) to the floating desktop bag.
     let last = "";
-    const send = () => {
-      const m = { state: mascotState(state), progress: state.current?.progress ?? 0, queue: state.queue.length, chip: state.flash && state.flash.until > Date.now() ? state.flash.label : undefined, reduced: state.settings.reducedMotion };
-      const key = JSON.stringify({ ...m, progress: Math.round(m.progress * 20) });
+    const thumbs = new Map<string, string>();
+    const send = async () => {
+      const recent = state.refs.slice(0, 6);
+      for (const r of recent) if (r.thumb && !thumbs.has(r.id)) thumbs.set(r.id, await tinyThumb(r.thumb));
+      const m = {
+        state: mascotState(state), progress: state.current?.progress ?? 0, queue: state.queue.length,
+        chip: state.flash && state.flash.until > Date.now() ? state.flash.label : undefined,
+        reduced: state.settings.reducedMotion, paused: state.paused, recording: state.recording,
+        pass: state.current?.pass,
+        recent: recent.map((r) => ({ id: r.id, name: r.name, status: r.status, progress: r.progress, family: r.genome?.lineage.family.value, conf: r.genome?.lineage.family.confidence, thumb: thumbs.get(r.id) })),
+      };
+      const key = JSON.stringify({ ...m, progress: Math.round(m.progress * 20), recent: m.recent.map((x) => [x.id, x.status, Math.round(x.progress * 10), !!x.thumb]) });
       if (key !== last) { last = key; d.mascot!(m); }
     };
-    listeners.add(send);
-    setInterval(send, 400); // flashes expire on time, not on events
+    listeners.add(() => void send());
+    setInterval(() => void send(), 400); // flashes expire on time, not on events
   }
   // PWA share target (phone share sheet): ?url= or ?text= containing a link.
   const q = new URLSearchParams(location.search);
@@ -179,6 +191,16 @@ async function pump() {
       set((s) => ({ queue: s.queue.filter((q) => q !== id), current: null }));
     }
   } finally { pumping = false; }
+}
+
+export function setRecording(s: number | null) { if (state.recording !== s) set({ recording: s }); }
+
+async function tinyThumb(b: Blob) {
+  const bmp = await createImageBitmap(b);
+  const w = 112, h = Math.round((bmp.height / bmp.width) * w);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d")!.drawImage(bmp, 0, 0, w, h); bmp.close();
+  return c.toDataURL("image/webp", 0.7);
 }
 
 export function setPaused(paused: boolean) { set({ paused }); if (!paused) pump(); }

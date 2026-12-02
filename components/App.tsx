@@ -2,7 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Camera, FolderOpen, Link2, Pause, Play, Search, Settings as Cog, Sparkles, Video, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { boot, mascotState, setHungry, setPaused, throwBlob, throwFiles, throwUrl, toast, useBag } from "@/lib/bag";
+import { boot, desktop, mascotState, setHungry, setPaused, setRecording as setBagRecording, throwBlob, throwFiles, throwUrl, toast, useBag } from "@/lib/bag";
 import { captureScreen } from "@/lib/media";
 import { BagView } from "./BagView";
 import { BlendView } from "./BlendView";
@@ -25,7 +25,8 @@ export default function App() {
   const [urlOpen, setUrlOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { boot(); }, []);
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => { boot(); setIsDesktop(!!desktop()); }, []);
 
   // ---- global drag & drop: the whole window is the bag's mouth
   useEffect(() => {
@@ -60,22 +61,31 @@ export default function App() {
     };
   }, []);
 
+  const recRef = useRef<AbortController | null>(null);
   const capture = useCallback(async (mode: "still" | "record") => {
     try {
       if (mode === "record") {
+        if (recRef.current) { recRef.current.abort(); return; } // second press stops
         const stop = new AbortController();
-        setRecording({ s: 0, stop });
-        const blob = await captureScreen("record", 30, (s) => setRecording({ s, stop }), stop.signal);
-        setRecording(null);
+        recRef.current = stop;
+        setRecording({ s: 0, stop }); setBagRecording(0);
+        const blob = await captureScreen("record", 30, (s) => { setRecording({ s, stop }); setBagRecording(Math.round(s)); }, stop.signal);
+        recRef.current = null; setRecording(null); setBagRecording(null);
         await throwBlob(blob, `Screen recording ${new Date().toLocaleTimeString()}`, { via: "screen", capturedAt: Date.now() });
       } else {
         const blob = await captureScreen("still");
         await throwBlob(blob, `Screen capture ${new Date().toLocaleTimeString()}`, { via: "screen", capturedAt: Date.now() });
       }
     } catch (e) {
-      setRecording(null);
+      recRef.current = null; setRecording(null); setBagRecording(null);
       if ((e as Error).name !== "NotAllowedError") toast(`Capture failed: ${(e as Error).message}`, "error");
     }
+  }, []);
+
+  useEffect(() => {
+    const open = (e: Event) => { const id = (e as CustomEvent<string>).detail; setView("bag"); setRebuildId(null); setOpenId(id); };
+    window.addEventListener("bagpack:open", open);
+    return () => window.removeEventListener("bagpack:open", open);
   }, []);
 
   // ---- global hotkey Ctrl/Cmd+Shift+B: capture (desktop also registers it system-wide)
@@ -147,7 +157,8 @@ export default function App() {
         {rebuildId && <RebuildStudio key={rebuildId} id={rebuildId} onClose={() => setRebuildId(null)} />}
       </AnimatePresence>
 
-      <FloatingBag actions={actions} />
+      {/* On desktop the real bag floats above every app; the in-page one is for the web. */}
+      {!isDesktop && <FloatingBag actions={actions} />}
       <HungryOverlay />
       <Toasts />
       <AnimatePresence>

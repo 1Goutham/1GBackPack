@@ -1,20 +1,31 @@
 // Narrow, typed bridge (see lib/desktop.ts). No Node APIs reach the page.
-const { contextBridge, ipcRenderer, webUtils } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("bagpack", {
   platform: process.platform,
+  // full app (hidden worker + window)
   captureUrl: (url) => ipcRenderer.invoke("capture-url", String(url)),
   syncSnapshot: (json) => ipcRenderer.send("sync-snapshot", String(json)),
   snapshotPath: () => ipcRenderer.invoke("snapshot-path"),
   saveFile: (name, data) => ipcRenderer.invoke("save-file", String(name), data),
   onThrow: (cb) => ipcRenderer.on("bag:throw", (_e, p) => cb(p)),
   onCapture: (cb) => ipcRenderer.on("bag:capture", () => cb()),
+  onPause: (cb) => ipcRenderer.on("bag:pause", (_e, v) => cb(!!v)),
+  onOpenRef: (cb) => ipcRenderer.on("bag:open", (_e, id) => cb(String(id))),
   toggleFloating: (on) => ipcRenderer.send("toggle-floating", !!on),
-  // floating window
-  floatThrow: (p) => ipcRenderer.send("float:throw", p),
-  floatOpen: () => ipcRenderer.send("float:open"),
-  floatMenu: () => ipcRenderer.send("float:menu"),
   mascot: (m) => ipcRenderer.send("mascot", m),
+  // floating bag
   onMascot: (cb) => ipcRenderer.on("mascot", (_e, m) => cb(m)),
-  pathForFile: (f) => (webUtils ? webUtils.getPathForFile(f) : ""),
+  onFlash: (cb) => ipcRenderer.on("float:flash", (_e, t) => cb(String(t))),
+  floatThrow: (p) => ipcRenderer.send("float:throw", p),
+  floatThrowImageUrl: (url, page) => ipcRenderer.invoke("float:throw-image-url", String(url), page ? String(page) : ""),
+  floatClipboard: () => ipcRenderer.send("float:clipboard"),
+  floatOpen: (id) => ipcRenderer.send("float:open", id ? String(id) : undefined),
+  floatRecord: () => ipcRenderer.send("float:record"),
+  floatPause: (v) => ipcRenderer.send("float:pause", !!v),
+  floatMenu: () => ipcRenderer.send("float:menu"),
+  floatResize: (w, h) => ipcRenderer.send("float:resize", Number(w), Number(h)),
+  floatDragStart: () => ipcRenderer.send("float:drag-start"),
+  floatDrag: () => ipcRenderer.send("float:drag"),
+  floatDragEnd: () => ipcRenderer.send("float:drag-end"),
 });
