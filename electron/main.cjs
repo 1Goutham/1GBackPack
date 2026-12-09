@@ -10,7 +10,7 @@
 // - Tray icon + global hotkeys: Ctrl/Cmd+Shift+B record screen, Ctrl/Cmd+Shift+V throw clipboard.
 // - Starts at login so the bag is always there; closing the big window just hides it.
 // - URL capture in a hidden real Chromium window; agent snapshot + MCP inbox on disk.
-const { app, BrowserWindow, protocol, net, ipcMain, globalShortcut, session, desktopCapturer, dialog, shell, Menu, Tray, screen, clipboard, ClipboardItem, nativeImage } = require("electron");
+const { app, BrowserWindow, protocol, net, ipcMain, globalShortcut, session, desktopCapturer, dialog, shell, Menu, Tray, screen, clipboard, ClipboardItem, nativeImage, Notification } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
@@ -81,15 +81,15 @@ function createMain() {
   main.loadURL(pageUrl(""));
 }
 
-function openBag(refId) {
+function openBag(refId, view) {
   if (!main) createMain();
   if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
-  if (refId) main.webContents.send("bag:open", refId);
+  if (refId) main.webContents.send("bag:open", refId, view);
 }
 
-const toMain = (channel, payload) => { if (!main) createMain(); main.webContents.send(channel, payload); };
+const toMain = (channel, ...args) => { if (!main) createMain(); main.webContents.send(channel, ...args); };
 
 // ---------------- the floating bag ----------------
 function clampToWorkArea(x, y, w, h) {
@@ -303,7 +303,8 @@ app.whenReady().then(() => {
   ipcMain.on("sync-snapshot", (_e, json) => { const tmp = SNAPSHOT + ".tmp"; fs.writeFile(tmp, json, (err) => !err && fs.rename(tmp, SNAPSHOT, () => {})); });
   ipcMain.handle("snapshot-path", () => SNAPSHOT);
   ipcMain.handle("save-file", async (_e, name, data) => {
-    const r = await dialog.showSaveDialog(main, { defaultPath: name });
+    const parent = BrowserWindow.fromWebContents(_e.sender);
+    const r = await (parent && parent.isVisible() ? dialog.showSaveDialog(parent, { defaultPath: name }) : dialog.showSaveDialog({ defaultPath: name }));
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, typeof data === "string" ? data : Buffer.from(data));
     return r.filePath;
@@ -325,7 +326,14 @@ app.whenReady().then(() => {
     catch { return false; }
   });
   ipcMain.on("float:clipboard", () => throwClipboard());
-  ipcMain.on("float:open", (_e, refId) => openBag(refId));
+  ipcMain.on("float:open", (_e, refId, view) => openBag(refId, view));
+  ipcMain.on("float:ai", (_e, refId, cancel) => toMain("bag:ai", refId, cancel));
+  ipcMain.on("notify", (_e, title, body, refId) => {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title: `1GBagpack · ${title}`, body, icon: fs.existsSync(ICON) ? ICON : undefined, silent: false });
+    if (refId) n.on("click", () => openBag(refId, "rebuild"));
+    n.show();
+  });
   ipcMain.on("float:record", () => toMain("bag:capture"));
   ipcMain.on("float:pause", (_e, paused) => toMain("bag:pause", !!paused));
   ipcMain.on("float:resize", (_e, w, h) => resizeFloat(Math.round(w), Math.round(h)));
@@ -339,6 +347,7 @@ app.whenReady().then(() => {
   ipcMain.on("float:menu", () => {
     Menu.buildFromTemplate([
       { label: "Open bag", click: () => openBag() },
+      { label: "✨ AI rebuild last throw", click: () => toMain("bag:ai", "last", false) },
       { label: "Throw clipboard", accelerator: "CmdOrCtrl+Shift+V", click: throwClipboard },
       { label: "Record screen", accelerator: "CmdOrCtrl+Shift+B", click: () => toMain("bag:capture") },
       { type: "separator" },

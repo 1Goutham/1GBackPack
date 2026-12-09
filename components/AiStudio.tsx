@@ -4,15 +4,15 @@ import { Brain, Code2, Download, Play, Settings as Cog, Sparkles, Square } from 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { aiRebuild, estimateCost, toReactTailwind, type AiIteration, type AiProgress, type AiUsage } from "@/lib/ai-rebuild";
 import { getState, patchRef, toast, useBag } from "@/lib/bag";
+import { cancelAiJob, loadAi, persistAi, type SavedAi } from "@/lib/ai-jobs";
 import { download } from "@/lib/exporter";
 import { rasterToDataUrl } from "@/lib/media";
 import type { Raster } from "@/lib/perception/raster";
 import { diffOverlay } from "@/lib/rebuild/score";
-import { kvGet, kvSet } from "@/lib/store";
 import type { Reference } from "@/lib/types";
 import { Button, Code, cx, Meter, Segmented, spring } from "./ui";
 
-interface Saved { at: number; best: { html: string; score: number; ssim: number; palette: number; layout: number; note: string }; iterations: { i: number; score: number; note: string }[]; usage: AiUsage; model: string; w: number; h: number }
+type Saved = SavedAi;
 
 export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
   const settings = useBag((s) => s.settings);
@@ -31,7 +31,9 @@ export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
   const abort = useRef<AbortController | null>(null);
   const running = !!abort.current && progress?.phase !== "done" && progress?.phase !== "error";
 
-  useEffect(() => { kvGet<Saved>(`ai:${r.id}`).then((s) => { if (s) { setSaved(s); setView("live"); } }); }, [r.id]);
+  const job = useBag((s) => s.aiJobs[r.id]);
+  const bgRunning = !!job && job.phase !== "done" && job.phase !== "error";
+  useEffect(() => { loadAi(r.id).then((s) => { if (s) { setSaved(s); setView("slider"); } }); }, [r.id, job?.phase]);
 
   const ready = settings.provider === "claude" ? !!settings.claudeKey : settings.provider === "ollama";
   const W = src ? Math.min(1440, src.w) : 1440, H = src ? Math.round(W / (src.w / src.h)) : 900;
@@ -48,15 +50,8 @@ export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
         onProgress: (p) => setProgress((cur) => ({ ...cur, ...p, thinking: p.thinking ?? (p.phase === "thinking" ? cur?.thinking : undefined) })),
         onIteration: (it, u) => { setIts((x) => [...x, it]); setUsage(u); },
       });
-      if (res.best) {
-        const b = res.best;
-        const s: Saved = { at: Date.now(), best: { html: b.html, score: b.score, ssim: b.ssim, palette: b.palette, layout: b.layout, note: b.note }, iterations: res.all.map((x) => ({ i: x.i, score: x.score, note: x.note })), usage: res.usage, model: settings.provider === "claude" ? settings.claudeModel : settings.ollamaModel, w: W, h: H };
-        await kvSet(`ai:${r.id}`, s);
-        setSaved(s);
-        const cur = getState().refs.find((x) => x.id === r.id);
-        await patchRef(r.id, { rebuilds: [...(cur?.rebuilds ?? []), { at: Date.now(), target: "ai-html", score: b.score, passed: b.score >= settings.threshold, iterations: res.all.map((x) => ({ i: x.i, score: x.score, ssim: x.ssim, palette: x.palette, layout: x.layout, action: x.note, boxes: 0 })) }].slice(-20) });
-        setView("slider");
-      }
+      const sv = await persistAi(r, res, settings, W, H);
+      if (sv) { setSaved(sv); setView("slider"); }
       setProgress({ phase: "done", iteration: res.all.length });
     } catch (e) {
       if (!ac.signal.aborted) { setProgress({ phase: "error", iteration: 0, message: (e as Error).message }); toast(`AI rebuild: ${(e as Error).message}`, "error"); }
@@ -70,9 +65,17 @@ export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
   const active: AiIteration | undefined = its[sel ?? bestIdx];
   const html = progress?.phase === "writing" || progress?.phase === "rendering" ? progress.partialHtml ?? active?.html ?? saved?.best.html : active?.html ?? saved?.best.html;
   const score = active ?? (saved ? { ...saved.best, i: saved.iterations.length - 1 } : null);
-  const renderUrl = useMemo(() => (active ? rasterToDataUrl(active.render) : null), [active]);
+  // Saved (e.g. background) result: render its HTML once so slider/diff work without re-running.
+  const [savedRender, setSavedRender] = useState<Raster | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!its.length && saved) import("@/lib/ai-rebuild").then(({ renderHtml }) => renderHtml(saved.best.html, saved.w, saved.h)).then((x) => live && setSavedRender(x)).catch(() => {});
+    return () => { live = false; };
+  }, [saved, its.length]);
+  const shown = active?.render ?? savedRender;
+  const renderUrl = useMemo(() => (shown ? rasterToDataUrl(shown) : null), [shown]);
   const srcUrl = useMemo(() => (src ? rasterToDataUrl(src) : null), [src]);
-  const diffUrl = useMemo(() => (src && active && view === "diff" ? rasterToDataUrl(diffOverlay(src, active.render)) : null), [src, active, view]);
+  const diffUrl = useMemo(() => (src && shown && view === "diff" ? rasterToDataUrl(diffOverlay(src, shown)) : null), [src, shown, view]);
   const cost = usage ? estimateCost(usage, settings.claudeModel) : saved ? estimateCost(saved.usage, saved.model) : null;
   const passed = score && score.score >= settings.threshold;
   const fileBase = r.name.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "rebuild";
@@ -100,21 +103,21 @@ export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
           {sel !== null && <Button size="sm" onClick={() => setSel(null)}>Show best</Button>}
           <span className="ml-auto mono text-[11px] text-muted">{W}×{H}px canvas</span>
         </div>
-        {view === "live" || ((view === "slider" || view === "side" || view === "diff") && !active) ? (
+        {view === "live" || ((view === "slider" || view === "side" || view === "diff") && !shown) ? (
           <Frame html={html} w={W} h={H} streaming={progress?.phase === "writing"} placeholder={src ? <img src={srcUrl ?? ""} alt="reference" className="w-full opacity-30" /> : null} />
         ) : view === "code" ? (
           html ? <Code code={html} name={`${fileBase}.html`} lang="html" /> : null
         ) : view === "side" ? (
           <div className="grid grid-cols-2 gap-2">
             <Fig label="reference">{srcUrl && <img src={srcUrl} alt="reference" className="w-full block" />}</Fig>
-            <Fig label={`AI rebuild · v${(active?.i ?? 0) + 1}`}>{renderUrl && <img src={renderUrl} alt="rebuild" className="w-full block" />}</Fig>
+            <Fig label={`AI rebuild${active ? ` · v${active.i + 1}` : " · best"}`}>{renderUrl && <img src={renderUrl} alt="rebuild" className="w-full block" />}</Fig>
           </div>
         ) : view === "diff" ? (
           <Fig label="where it still differs (red)">
             <div className="relative">{srcUrl && <img src={srcUrl} alt="" className="w-full block opacity-50" />}{diffUrl && <img src={diffUrl} alt="diff" className="absolute inset-0 w-full h-full" />}</div>
           </Fig>
         ) : (
-          <Fig label={`reference ◀ ▶ AI rebuild v${(active?.i ?? 0) + 1}`}>
+          <Fig label={`reference ◀ ▶ AI rebuild ${active ? `v${active.i + 1}` : "(best)"}`}>
             <div className="relative select-none" onPointerDown={(e) => { const b = e.currentTarget.getBoundingClientRect(); setSplit(((e.clientX - b.left) / b.width) * 100); }}
               onPointerMove={(e) => { if (e.buttons !== 1) return; const b = e.currentTarget.getBoundingClientRect(); setSplit(Math.max(0, Math.min(100, ((e.clientX - b.left) / b.width) * 100))); }}>
               {renderUrl && <img src={renderUrl} alt="rebuild" className="w-full block" draggable={false} />}
@@ -129,7 +132,9 @@ export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
       <div className="min-h-0 overflow-auto p-4 space-y-4">
         <section className="panel p-3.5">
           <div className="flex items-center gap-2">
-            {running ? (
+            {bgRunning ? (
+              <Button variant="soft" onClick={() => cancelAiJob(r.id)}><Square size={14} /> Stop background rebuild</Button>
+            ) : running ? (
               <Button variant="soft" onClick={() => abort.current?.abort()}><Square size={14} /> Stop</Button>
             ) : (
               <Button variant="primary" onClick={run} disabled={!src || !ready}><Play size={15} /> {saved || its.length ? "Rebuild again" : "Run AI rebuild"}</Button>
@@ -144,6 +149,11 @@ export function AiStudio({ r, src }: { r: Reference; src: Raster | null }) {
             {usage || saved ? ` · ${((usage ?? saved!.usage).input + (usage ?? saved!.usage).cacheRead + (usage ?? saved!.usage).cacheWrite).toLocaleString()} in / ${(usage ?? saved!.usage).output.toLocaleString()} out tokens` : ""}
             {cost !== null ? ` · ≈ $${cost.toFixed(2)}` : ""}
           </div>
+          {bgRunning && !progress && (
+            <div className="mt-3 rounded-xl bg-bg-2 border border-line-soft p-3 text-[12.5px] flex items-center gap-2">
+              <Brain size={14} className="text-info animate-pulse" /> Rebuilding in the background (started from the floating bag): round {job!.round + 1} of {job!.rounds}{job!.score ? ` · best ${job!.score.toFixed(3)}` : ""}…
+            </div>
+          )}
           {progress && progress.phase !== "done" && (
             <div className="mt-3 rounded-xl bg-bg-2 border border-line-soft p-3">
               <div className="flex items-center gap-2 text-[12.5px]">

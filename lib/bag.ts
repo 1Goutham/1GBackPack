@@ -11,6 +11,7 @@ import { sceneFromGenome } from "./rebuild/loop";
 import * as store from "./store";
 import { DEFAULT_SETTINGS, type DomFacts, type Provenance, type Reference, type Settings } from "./types";
 import type { DesktopBridge } from "./desktop";
+import type { AiJob } from "./ai-jobs";
 
 export type MascotState = "idle" | "hungry" | "gulp" | "chewing" | "full" | "burp" | "confused" | "sleeping";
 
@@ -26,11 +27,12 @@ interface State {
   settings: Settings;
   toast: { text: string; tone: "info" | "error" | "ok"; id: number } | null;
   recording: number | null; // seconds into a screen recording, or null
+  aiJobs: Record<string, AiJob>;
 }
 
 let state: State = {
   ready: false, refs: [], queue: [], current: null, hungry: false, flash: null, paused: false, online: true,
-  settings: DEFAULT_SETTINGS, toast: null, recording: null,
+  settings: DEFAULT_SETTINGS, toast: null, recording: null, aiJobs: {},
 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State> | ((s: State) => Partial<State>)) => {
@@ -52,6 +54,7 @@ export function mascotState(s: State): MascotState {
   if (s.paused) return "sleeping";
   if (s.queue.length > 10) return "full";
   if (s.current) return "chewing";
+  if (Object.values(s.aiJobs).some((j) => j.phase !== "done" && j.phase !== "error")) return "chewing";
   return "idle";
 }
 
@@ -77,7 +80,8 @@ export async function boot() {
   });
   d?.onCapture?.(() => window.dispatchEvent(new CustomEvent("bagpack:capture")));
   d?.onPause?.((v) => setPaused(v));
-  d?.onOpenRef?.((id) => window.dispatchEvent(new CustomEvent("bagpack:open", { detail: id })));
+  d?.onOpenRef?.((id, view) => window.dispatchEvent(new CustomEvent("bagpack:open", { detail: { id, view } })));
+  d?.onAi?.((id, cancel) => window.dispatchEvent(new CustomEvent(cancel ? "bagpack:ai-cancel" : "bagpack:ai-start", { detail: id })));
   if (d?.mascot) {
     // Mirror the bag's status (and the last few throws) to the floating desktop bag.
     let last = "";
@@ -86,11 +90,18 @@ export async function boot() {
       const recent = state.refs.slice(0, 6);
       for (const r of recent) if (r.thumb && !thumbs.has(r.id)) thumbs.set(r.id, await tinyThumb(r.thumb));
       const m = {
-        state: mascotState(state), progress: state.current?.progress ?? 0, queue: state.queue.length,
+        state: mascotState(state), progress: state.current?.progress ?? aiProgress(), queue: state.queue.length,
         chip: state.flash && state.flash.until > Date.now() ? state.flash.label : undefined,
         reduced: state.settings.reducedMotion, paused: state.paused, recording: state.recording,
         pass: state.current?.pass,
-        recent: recent.map((r) => ({ id: r.id, name: r.name, status: r.status, progress: r.progress, family: r.genome?.lineage.family.value, conf: r.genome?.lineage.family.confidence, thumb: thumbs.get(r.id) })),
+        aiReady: state.settings.provider === "claude" ? !!state.settings.claudeKey : state.settings.provider === "ollama",
+        recent: recent.map((r) => {
+          const ai = r.rebuilds?.filter((b) => b.target === "ai-html").at(-1);
+          return {
+            id: r.id, name: r.name, status: r.status, progress: r.progress, family: r.genome?.lineage.family.value, conf: r.genome?.lineage.family.confidence, thumb: thumbs.get(r.id),
+            job: state.aiJobs[r.id], aiScore: ai?.score, aiPassed: ai?.passed,
+          };
+        }),
       };
       const key = JSON.stringify({ ...m, progress: Math.round(m.progress * 20), recent: m.recent.map((x) => [x.id, x.status, Math.round(x.progress * 10), !!x.thumb]) });
       if (key !== last) { last = key; d.mascot!(m); }
@@ -191,6 +202,25 @@ async function pump() {
       set((s) => ({ queue: s.queue.filter((q) => q !== id), current: null }));
     }
   } finally { pumping = false; }
+}
+
+/** Overall AI-rebuild progress (0..1) for the bag's fill level while no digest is running. */
+function aiProgress() {
+  const j = Object.values(state.aiJobs).find((x) => x.phase !== "done" && x.phase !== "error" && x.phase !== "queued");
+  if (!j) return 0;
+  const step = { thinking: 0.15, writing: 0.5, rendering: 0.8, scoring: 0.95 }[j.phase as "thinking"] ?? 0;
+  return Math.min(1, (j.round + step) / Math.max(1, j.rounds));
+}
+
+export function setAiJob(id: string, job: AiJob | null) {
+  set((s) => {
+    const aiJobs = { ...s.aiJobs };
+    if (job) aiJobs[id] = job; else delete aiJobs[id];
+    const patch: Partial<State> = { aiJobs };
+    if (job?.phase === "done") patch.flash = { kind: "burp", label: `${job.passed ? "Rebuilt ✓" : "Rebuilt"} ${job.score?.toFixed(2)}`, until: Date.now() + 4000 };
+    if (job?.phase === "error") patch.flash = { kind: "confused", label: "rebuild failed", until: Date.now() + 3000 };
+    return patch;
+  });
 }
 
 export function setRecording(s: number | null) { if (state.recording !== s) set({ recording: s }); }

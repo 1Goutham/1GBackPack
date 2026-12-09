@@ -4,15 +4,16 @@
 // chews (digests in the background) and burps the style name. Click it to peek at the last
 // throws; double-click opens the full bag. Drag it anywhere — it snaps to the screen edge.
 import { AnimatePresence, motion } from "framer-motion";
-import { Circle, ClipboardPaste, Maximize2, Pause, Play, Square } from "lucide-react";
+import { Check, Circle, ClipboardPaste, Copy, Download, Maximize2, Pause, Play, Sparkles, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MascotState } from "@/lib/bag";
-import type { DesktopBridge, MascotMsg } from "@/lib/desktop";
+import type { DesktopBridge, MascotMsg, RecentItem } from "@/lib/desktop";
+import { kvGet } from "@/lib/store";
 import { Mascot } from "./Mascot";
 
 const COMPACT = { w: 116, h: 128 };
 const CHIP = { w: 280, h: 170 };
-const PEEK = { w: 300, h: 452 };
+const PEEK = { w: 340, h: 480 };
 
 const IMG_URL = /\.(png|jpe?g|webp|gif|avif)(\?|$)|pinimg\.com|images\.unsplash\.com|cdn\.dribbble\.com|mir-s3-cdn-cf\.behance\.net/i;
 
@@ -38,7 +39,9 @@ export default function FloatBag() {
   }, [bridge]);
 
   // Window size follows what's on show; the bag never moves on screen.
-  const chip = m.chip ?? flash ?? (m.recording != null ? `REC ${m.recording}s · click to stop` : hint ? "Drop anything here" : undefined);
+  const busyJob = m.recent?.find((r) => r.job && r.job.phase !== "done" && r.job.phase !== "error")?.job;
+  const aiChip = busyJob ? `✨ rebuilding · round ${busyJob.round + 1}/${busyJob.rounds}${busyJob.score ? ` · ${busyJob.score.toFixed(2)}` : ""}` : undefined;
+  const chip = m.chip ?? flash ?? (m.recording != null ? `REC ${m.recording}s · click to stop` : aiChip ?? (hint ? "Drop anything here" : undefined));
   const size = peek ? PEEK : chip || hungry ? CHIP : COMPACT;
   useEffect(() => { bridge?.floatResize?.(size.w, size.h); }, [bridge, size.w, size.h]);
 
@@ -149,23 +152,7 @@ function Peek({ m, bridge, onClose }: { m: MascotMsg; bridge?: DesktopBridge; on
       </div>
       <ul className="flex-1 overflow-auto p-1.5 space-y-1">
         {recent.length === 0 && <li className="text-[12px] text-[#8f8376] p-3 text-center">Drag an image from Pinterest (or anywhere) onto the bag.</li>}
-        {recent.map((r) => (
-          <li key={r.id}>
-            <button onClick={() => r.status === "ready" && bridge?.floatOpen?.(r.id)} className="w-full flex items-center gap-2 rounded-xl p-1.5 hover:bg-[#2a241e] text-left">
-              <span className="w-12 h-9 rounded-md bg-[#2a241e] overflow-hidden shrink-0">{r.thumb && <img src={r.thumb} alt="" className="w-full h-full object-cover" />}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[12px] truncate">{r.name}</span>
-                {r.status === "ready" && r.family ? (
-                  <span className="block text-[11px] text-[#cdc2b5] truncate">{r.family} <span className="mono text-[10px] text-[#7fd7a2]">{r.conf?.toFixed(2)}</span></span>
-                ) : r.status === "failed" ? (
-                  <span className="block text-[11px] text-[#ff7066]">couldn't digest</span>
-                ) : (
-                  <span className="block h-1 mt-1.5 rounded-full bg-[#3a3129] overflow-hidden"><span className="block h-full bg-[#ff8a3d]" style={{ width: `${Math.max(4, r.progress * 100)}%` }} /></span>
-                )}
-              </span>
-            </button>
-          </li>
-        ))}
+        {recent.map((r) => <PeekItem key={r.id} r={r} bridge={bridge} aiReady={!!m.aiReady} />)}
       </ul>
       <div className="grid grid-cols-4 gap-1 p-1.5 border-t border-[#2b251f]">
         <PeekBtn label="Paste" onClick={() => bridge?.floatClipboard?.()}><ClipboardPaste size={14} /></PeekBtn>
@@ -174,6 +161,59 @@ function Peek({ m, bridge, onClose }: { m: MascotMsg; bridge?: DesktopBridge; on
         <PeekBtn label="Open" onClick={() => { onClose(); bridge?.floatOpen?.(); }}><Maximize2 size={14} /></PeekBtn>
       </div>
     </motion.div>
+  );
+}
+
+const PHASE: Record<string, string> = { queued: "queued", thinking: "studying", writing: "writing page", rendering: "rendering", scoring: "scoring" };
+
+function PeekItem({ r, bridge, aiReady }: { r: RecentItem; bridge?: DesktopBridge; aiReady: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const job = r.job;
+  const busy = !!job && job.phase !== "done" && job.phase !== "error";
+  const score = job?.phase === "done" ? job.score : r.aiScore;
+  const passed = job?.phase === "done" ? job.passed : r.aiPassed;
+  const html = async () => (await kvGet<{ best: { html: string } }>(`ai:${r.id}`))?.best.html;
+  const fileName = (r.name.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "rebuild") + ".html";
+  return (
+    <li className="rounded-xl p-1.5 hover:bg-[#2a241e]/70">
+      <div className="flex items-center gap-2">
+        <button onClick={() => r.status === "ready" && bridge?.floatOpen?.(r.id)} className="w-12 h-9 rounded-md bg-[#2a241e] overflow-hidden shrink-0" title="Open in the bag">
+          {r.thumb && <img src={r.thumb} alt="" className="w-full h-full object-cover" />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="text-[12px] truncate">{r.name}</div>
+          {r.status === "ready" && r.family ? (
+            <div className="text-[11px] text-[#cdc2b5] truncate">{r.family} <span className="mono text-[10px] text-[#7fd7a2]">{r.conf?.toFixed(2)}</span></div>
+          ) : r.status === "failed" ? (
+            <div className="text-[11px] text-[#ff7066]">couldn't digest</div>
+          ) : (
+            <div className="h-1 mt-1.5 rounded-full bg-[#3a3129] overflow-hidden"><div className="h-full bg-[#ff8a3d]" style={{ width: `${Math.max(4, r.progress * 100)}%` }} /></div>
+          )}
+        </div>
+        {r.status === "ready" && !busy && (
+          <button onClick={() => bridge?.floatAi?.(r.id)} title={aiReady ? "AI rebuild: write a real page from this reference and verify it" : "Add your Anthropic key or Ollama in Settings first"}
+            className={`shrink-0 h-7 px-2 rounded-lg text-[11px] font-medium flex items-center gap-1 ${score !== undefined ? "text-[#cdc2b5] hover:bg-[#3a3129]" : "bg-[#ff8a3d] text-[#1d0f05] hover:bg-[#ffb07a]"}`}>
+            <Sparkles size={12} />{score !== undefined ? "Again" : "Rebuild"}
+          </button>
+        )}
+        {busy && <button onClick={() => bridge?.floatAi?.(r.id, true)} title="Stop" className="shrink-0 w-7 h-7 rounded-lg grid place-items-center text-[#8f8376] hover:text-white"><X size={13} /></button>}
+      </div>
+      {busy && (
+        <div className="mt-1.5 pl-14 pr-1">
+          <div className="flex justify-between text-[10.5px] text-[#cdc2b5]"><span>✨ round {job!.round + 1}/{job!.rounds} · {PHASE[job!.phase]}</span>{job!.score ? <span className="mono">{job!.score.toFixed(2)}</span> : null}</div>
+          <div className="h-1 mt-1 rounded-full bg-[#3a3129] overflow-hidden"><div className="h-full bg-[#86a9ff] transition-[width] duration-500" style={{ width: `${((job!.round + ({ queued: 0, thinking: 0.15, writing: 0.5, rendering: 0.8, scoring: 0.95 } as Record<string, number>)[job!.phase]) / job!.rounds) * 100}%` }} /></div>
+        </div>
+      )}
+      {job?.phase === "error" && <div className="mt-1 pl-14 text-[10.5px] text-[#ff7066] truncate" title={job.error}>✨ {job.error}</div>}
+      {!busy && score !== undefined && (
+        <div className="mt-1.5 pl-14 flex items-center gap-1">
+          <span className={`mono text-[11px] mr-auto ${passed ? "text-[#7fd7a2]" : "text-[#f3c453]"}`}>{passed ? "✓ verified" : "best"} {score.toFixed(3)}</span>
+          <button onClick={() => bridge?.floatOpen?.(r.id, "rebuild")} title="Open side-by-side" className="h-6 px-1.5 rounded-md text-[10.5px] text-[#cdc2b5] hover:bg-[#3a3129] flex items-center gap-1"><Maximize2 size={11} />Compare</button>
+          <button onClick={async () => { const h = await html(); if (h) { await navigator.clipboard.writeText(h); setCopied(true); setTimeout(() => setCopied(false), 1200); } }} title="Copy HTML" className="h-6 px-1.5 rounded-md text-[10.5px] text-[#cdc2b5] hover:bg-[#3a3129] flex items-center gap-1">{copied ? <Check size={11} /> : <Copy size={11} />}{copied ? "Copied" : "HTML"}</button>
+          <button onClick={async () => { const h = await html(); if (h) await bridge?.saveFile?.(fileName, h); }} title="Save HTML file" className="h-6 w-6 rounded-md grid place-items-center text-[#cdc2b5] hover:bg-[#3a3129]"><Download size={11} /></button>
+        </div>
+      )}
+    </li>
   );
 }
 

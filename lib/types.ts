@@ -197,6 +197,7 @@ export interface Settings {
   claudeModel: string;
   claudeBaseUrl: string; // optional gateway / proxy; empty = api.anthropic.com
   threshold: number;
+  aiRounds: number; // repair rounds for one-click AI rebuilds
   budget: number;
   reducedMotion: boolean;
   blurBeforeUpload: boolean;
@@ -210,6 +211,7 @@ export const DEFAULT_SETTINGS: Settings = {
   claudeModel: "claude-opus-5-5",
   claudeBaseUrl: "",
   threshold: 0.85,
+  aiRounds: 3,
   budget: 10,
   reducedMotion: false,
   blurBeforeUpload: true,

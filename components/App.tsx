@@ -2,8 +2,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Camera, FolderOpen, Link2, Pause, Play, Search, Settings as Cog, Sparkles, Video, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { boot, desktop, mascotState, setHungry, setPaused, setRecording as setBagRecording, throwBlob, throwFiles, throwUrl, toast, useBag } from "@/lib/bag";
+import { boot, desktop, getState, mascotState, setHungry, setPaused, setRecording as setBagRecording, throwBlob, throwFiles, throwUrl, toast, useBag } from "@/lib/bag";
 import { captureScreen } from "@/lib/media";
+import { cancelAiJob, startAiJob } from "@/lib/ai-jobs";
 import { BagView } from "./BagView";
 import { BlendView } from "./BlendView";
 import { Inspector } from "./Inspector";
@@ -83,11 +84,27 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const open = (e: Event) => { const id = (e as CustomEvent<string>).detail; setView("bag"); setRebuildId(null); setOpenId(id); };
+    const open = (e: Event) => {
+      const d = (e as CustomEvent<string | { id: string; view?: "rebuild" }>).detail;
+      const { id, view: v } = typeof d === "string" ? { id: d, view: undefined } : d;
+      setView("bag");
+      if (v === "rebuild") { setOpenId(null); setRebuildId(id); } else { setRebuildId(null); setOpenId(id); }
+    };
+    const aiStart = (e: Event) => {
+      let id = (e as CustomEvent<string>).detail;
+      if (id === "last") id = getState().refs.find((r) => r.status === "ready" && r.kind !== "blend")?.id ?? "";
+      if (id) startAiJob(id);
+    };
+    const aiCancel = (e: Event) => cancelAiJob((e as CustomEvent<string>).detail);
+    window.addEventListener("bagpack:ai-start", aiStart);
+    window.addEventListener("bagpack:ai-cancel", aiCancel);
     const toSettings = () => { setRebuildId(null); setOpenId(null); setView("settings"); };
     window.addEventListener("bagpack:open", open);
     window.addEventListener("bagpack:settings", toSettings);
-    return () => { window.removeEventListener("bagpack:open", open); window.removeEventListener("bagpack:settings", toSettings); };
+    return () => {
+      window.removeEventListener("bagpack:open", open); window.removeEventListener("bagpack:settings", toSettings);
+      window.removeEventListener("bagpack:ai-start", aiStart); window.removeEventListener("bagpack:ai-cancel", aiCancel);
+    };
   }, []);
 
   // ---- global hotkey Ctrl/Cmd+Shift+B: capture (desktop also registers it system-wide)

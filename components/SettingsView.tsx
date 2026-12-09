@@ -55,7 +55,8 @@ export function SettingsView() {
         <h2 className="text-[15px] font-medium">Rebuild verification</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label={`Pass threshold: ${s.threshold.toFixed(2)}`} hint="A rebuild counts as done only at or above this similarity."><input type="range" min={0.6} max={0.97} step={0.01} value={s.threshold} onChange={(e) => updateSettings({ threshold: +e.target.value })} className="w-full accent-[#ff8a3d]" /></Field>
-          <Field label={`Repair budget: ${s.budget} iterations`}><input type="range" min={1} max={24} value={s.budget} onChange={(e) => updateSettings({ budget: +e.target.value })} className="w-full accent-[#ff8a3d]" /></Field>
+          <Field label={`One-click AI rebuild: ${s.aiRounds ?? 3} round${(s.aiRounds ?? 3) === 1 ? "" : "s"}`} hint="Used by the floating bag's ✨ Rebuild. More rounds = closer match, more tokens."><input type="range" min={1} max={5} value={s.aiRounds ?? 3} onChange={(e) => updateSettings({ aiRounds: +e.target.value })} className="w-full accent-[#ff8a3d]" /></Field>
+          <Field label={`Skeleton repair budget: ${s.budget} iterations`}><input type="range" min={1} max={24} value={s.budget} onChange={(e) => updateSettings({ budget: +e.target.value })} className="w-full accent-[#ff8a3d]" /></Field>
         </div>
       </section>
 

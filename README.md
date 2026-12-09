@@ -64,6 +64,7 @@ The bag is the app. After install it sits on your screen above every window, inc
 
 - **Throw without leaving Pinterest.** Drag a pin's image onto the bag. It downloads the original resolution (Pinterest thumbnails are upgraded to `/originals/`) and keeps the pin URL as provenance. Files from Finder or Explorer, links, Behance and Dribbble images work the same way.
 - **The bag digests in the background.** It gulps, chews (fill = progress) and burps the style name (e.g. “Dark SaaS glow · 0.90”). The full app window is never brought forward.
+- **One-click AI rebuild from the bag:** in the peek panel, press **✨ Rebuild** on any throw (or right-click → *AI rebuild last throw*). It runs in the background while the bag shows progress (“✨ rebuilding · round 2/3 · 0.81”). When it's done you get a notification and a score, plus **Compare** (opens the side-by-side), **HTML** (copy) and **Save**. You don't need to open the app.
 - **Click** the bag to peek at your last throws with style and confidence, plus Paste, Record, Pause and Open. **Double-click** opens the full bag. **Drag** moves it anywhere; it snaps to the screen edge and remembers its spot. **Right-click** opens the menu.
 - **Ctrl/Cmd+Shift+V** throws whatever is on the clipboard (a copied image or a link). **Ctrl/Cmd+Shift+B** starts or stops a screen recording (up to 30 s). Both work system-wide.
 - Closing the full window only hides it. Quit from the tray. **Start at login** is on by default and can be toggled in the tray menu.
