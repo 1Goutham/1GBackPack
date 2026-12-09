@@ -11,12 +11,14 @@ import { sceneFromGenome, verifyLoop, type LoopStep } from "@/lib/rebuild/loop";
 import { renderScene } from "@/lib/rebuild/render";
 import { diffOverlay } from "@/lib/rebuild/score";
 import type { RebuildSummary } from "@/lib/types";
+import { AiStudio } from "./AiStudio";
 import { Button, Code, cx, Meter, Segmented, spring } from "./ui";
 
 export function RebuildStudio({ id, onClose }: { id: string; onClose: () => void }) {
   const r = useBag((s) => s.refs.find((x) => x.id === id));
   const settings = useBag((s) => s.settings);
   const [target, setTarget] = useState<TargetId>("react");
+  const [mode, setMode] = useState<"ai" | "skeleton">("ai");
   const [src, setSrc] = useState<Raster | null>(null);
   const [steps, setSteps] = useState<LoopStep[]>([]);
   const [sel, setSel] = useState<number | null>(null);
@@ -31,7 +33,7 @@ export function RebuildStudio({ id, onClose }: { id: string; onClose: () => void
   const run = useCallback(async () => {
     if (!r?.genome) return;
     setRunning(true); setSteps([]); setSel(null);
-    const source = src ?? (verifiable ? await rasterFor(r, 1200) : null);
+    const source = src ?? (verifiable ? await rasterFor(r, 1440) : null);
     if (source && !src) setSrc(source);
     if (!source) {
       // Blends have no source to verify against: render once and report it as unverified.
@@ -74,20 +76,22 @@ export function RebuildStudio({ id, onClose }: { id: string; onClose: () => void
         <header className="flex items-center gap-3 px-4 h-14 border-b border-line-soft shrink-0">
           <div className="min-w-0">
             <div className="text-[15px] font-medium truncate">Rebuild studio · {r.name}</div>
-            <div className="text-[11.5px] text-muted">Render → compare → repair until ≥ {settings.threshold} or {settings.budget} iterations. Labelled a study; credit the original.</div>
+            <div className="text-[11.5px] text-muted">{mode === "ai" ? "A model writes a real page from the reference + genome; we render it, score it and feed the differences back." : `Measured skeleton: render → compare → repair until ≥ ${settings.threshold} or ${settings.budget} iterations.`} Labelled a study; credit the original.</div>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            {last && verifiable && (
+            {verifiable && <Segmented value={mode} onChange={setMode} options={[{ value: "ai", label: "AI rebuild" }, { value: "skeleton", label: "Skeleton" }]} />}
+            {mode === "skeleton" && last && verifiable && (
               <div className={cx("flex items-center gap-1.5 rounded-lg px-2.5 h-9 border", passed ? "border-ok/40 text-ok bg-ok/10" : "border-warn/40 text-warn bg-warn/10")}>
                 {passed ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
                 <span className="mono text-[18px] font-semibold tabular-nums">{last.score.toFixed(3)}</span>
                 <span className="text-[11.5px]">{running ? "repairing…" : passed ? "verified" : "below threshold"}</span>
               </div>
             )}
-            <Button variant="soft" onClick={run} disabled={running}>{running ? <RotateCcw size={15} className="animate-spin" /> : <Play size={15} />} {running ? "Running" : "Re-run"}</Button>
+            {mode === "skeleton" && <Button variant="soft" onClick={run} disabled={running}>{running ? <RotateCcw size={15} className="animate-spin" /> : <Play size={15} />} {running ? "Running" : "Re-run"}</Button>}
             <Button aria-label="Close" onClick={onClose}><X size={17} /></Button>
           </div>
         </header>
+        {mode === "ai" && verifiable ? <AiStudio r={r} src={src} /> : (
         <div className="flex-1 min-h-0 grid xl:grid-cols-[minmax(0,1.2fr)_minmax(420px,1fr)]">
           <div className="min-h-0 overflow-auto p-4 bg-bg-2 border-b xl:border-b-0 xl:border-r border-line-soft">
             <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -168,6 +172,7 @@ export function RebuildStudio({ id, onClose }: { id: string; onClose: () => void
             </section>
           </div>
         </div>
+        )}
       </motion.div>
     </motion.div>
   );

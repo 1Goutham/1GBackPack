@@ -41,6 +41,7 @@ export function SettingsView() {
               <Field label="Anthropic API key" hint="Stored only in this browser's local database and sent only to api.anthropic.com from your machine."><input type="password" className={inputCls} value={s.claudeKey} placeholder="sk-ant-…" onChange={(e) => updateSettings({ claudeKey: e.target.value })} /></Field>
               <Field label="Model"><input className={inputCls} value={s.claudeModel} onChange={(e) => updateSettings({ claudeModel: e.target.value })} /></Field>
             </div>
+            <Field label="API base URL (optional)" hint="Leave empty for api.anthropic.com. Set it to route through your own gateway or proxy."><input className={inputCls} value={s.claudeBaseUrl ?? ""} placeholder="https://api.anthropic.com" onChange={(e) => updateSettings({ claudeBaseUrl: e.target.value.trim() })} /></Field>
             <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={s.blurBeforeUpload} onChange={(e) => updateSettings({ blurBeforeUpload: e.target.checked })} /> Blur text and faces on this device before upload</label>
           </div>
         )}

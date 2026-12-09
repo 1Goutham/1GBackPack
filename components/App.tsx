@@ -84,8 +84,10 @@ export default function App() {
 
   useEffect(() => {
     const open = (e: Event) => { const id = (e as CustomEvent<string>).detail; setView("bag"); setRebuildId(null); setOpenId(id); };
+    const toSettings = () => { setRebuildId(null); setOpenId(null); setView("settings"); };
     window.addEventListener("bagpack:open", open);
-    return () => window.removeEventListener("bagpack:open", open);
+    window.addEventListener("bagpack:settings", toSettings);
+    return () => { window.removeEventListener("bagpack:open", open); window.removeEventListener("bagpack:settings", toSettings); };
   }, []);
 
   // ---- global hotkey Ctrl/Cmd+Shift+B: capture (desktop also registers it system-wide)

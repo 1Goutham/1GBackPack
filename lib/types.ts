@@ -195,6 +195,7 @@ export interface Settings {
   ollamaModel: string;
   claudeKey: string;
   claudeModel: string;
+  claudeBaseUrl: string; // optional gateway / proxy; empty = api.anthropic.com
   threshold: number;
   budget: number;
   reducedMotion: boolean;
@@ -207,6 +208,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ollamaModel: "qwen3-vl:8b",
   claudeKey: "",
   claudeModel: "claude-opus-5-5",
+  claudeBaseUrl: "",
   threshold: 0.85,
   budget: 10,
   reducedMotion: false,

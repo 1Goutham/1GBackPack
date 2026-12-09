@@ -77,7 +77,7 @@ export async function judge(thumb: Blob, g: Genome, s: Settings): Promise<{ j: J
   }
 
   // Claude, with the user's own key, called straight from their machine (key never touches a server).
-  const client = new Anthropic({ apiKey: s.claudeKey, dangerouslyAllowBrowser: true });
+  const client = new Anthropic({ apiKey: s.claudeKey, dangerouslyAllowBrowser: true, baseURL: s.claudeBaseUrl || undefined });
   const msg = await client.beta.messages.create({
     model: s.claudeModel || "claude-opus-5-5",
     max_tokens: 4000,
@@ -139,7 +139,7 @@ export async function testProvider(s: Settings): Promise<string> {
     return tags.includes(s.ollamaModel) ? `Connected. ${s.ollamaModel} is installed.` : `Connected, but ${s.ollamaModel} is not pulled. Run: ollama pull ${s.ollamaModel}. Installed: ${tags.join(", ") || "none"}`;
   }
   if (s.provider === "claude") {
-    const client = new Anthropic({ apiKey: s.claudeKey, dangerouslyAllowBrowser: true });
+    const client = new Anthropic({ apiKey: s.claudeKey, dangerouslyAllowBrowser: true, baseURL: s.claudeBaseUrl || undefined });
     const m = await client.models.retrieve(s.claudeModel || "claude-opus-5-5");
     return `Key works. ${m.display_name} is available.`;
   }

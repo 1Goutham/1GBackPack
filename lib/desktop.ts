@@ -13,6 +13,8 @@ export interface DesktopBridge {
   snapshotPath?: () => Promise<string>;
   toggleFloating?: (on: boolean) => void;
   mascot?: (m: MascotMsg) => void;
+  /** Render HTML in a hidden real Chromium window (JS disabled) and return a PNG. */
+  renderHtml?: (html: string, width: number, height: number) => Promise<ArrayBuffer>;
   // floating bag window
   onMascot?: (cb: (m: MascotMsg) => void) => void;
   onFlash?: (cb: (text: string) => void) => void;

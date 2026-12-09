@@ -30,6 +30,20 @@ npm run dev            # http://localhost:3000 — click “Try 4 demo reference
 | `npm run dist:win` | Windows NSIS installer + portable `.exe` (on Windows, or Linux with Wine) |
 | `npm run dist:win:portable` | Portable `.exe` only (works on Linux without Wine) |
 
+## AI rebuild — reference → working page, verified
+
+Open any reference and press **Rebuild**. The default mode is **AI rebuild**:
+
+1. The model (your Claude key, or local Ollama) gets the reference image plus the **measured genome**: exact colours, measured boxes in px, grid, type scale, radii, materials and motion curves. It writes a complete HTML/CSS page with the real text, closest fonts, layout and CSS entrance motion. Photos are reused as crops of the source, which you can switch off.
+2. You watch it think and write: the page assembles live in a sandboxed preview while it streams.
+3. 1GBagpack **renders the page** (real Chromium on desktop, a DOM rasteriser on the web) and **scores it** against the reference: SSIM, layout overlap and palette ΔE.
+4. The render and a plain-language diagnosis go back to the model ("top-right: source #0b0d14, yours #2a2f45 …"). It revises, and the loop repeats until the score passes or the round budget runs out. The best round is kept, so the result never regresses.
+5. Compare with the slider, side-by-side view or diff heatmap, then export the **HTML page** or **convert it to React + Tailwind + framer-motion** with one more call.
+
+Safety: model output is sanitised (no scripts, no external images, only Google Fonts links) and rendered with JavaScript disabled. Your key stays on your device and is sent only to the API. Each round shows its token usage and an approximate cost (about $0.05–0.25 per round on Claude Opus 5.5).
+
+The original **Skeleton** mode (free, deterministic, no model) is still one tab away.
+
 ## Deploy to Vercel
 
 1. Push this repo to GitHub.

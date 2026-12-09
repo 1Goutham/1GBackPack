@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("bagpack", {
   platform: process.platform,
   // full app (hidden worker + window)
   captureUrl: (url) => ipcRenderer.invoke("capture-url", String(url)),
+  renderHtml: (html, w, h) => ipcRenderer.invoke("render-html", String(html), Number(w), Number(h)),
   syncSnapshot: (json) => ipcRenderer.send("sync-snapshot", String(json)),
   snapshotPath: () => ipcRenderer.invoke("snapshot-path"),
   saveFile: (name, data) => ipcRenderer.invoke("save-file", String(name), data),

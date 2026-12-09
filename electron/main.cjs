@@ -221,6 +221,28 @@ async function captureUrl(url) {
   }
 }
 
+// ---------------- AI rebuild renderer ----------------
+// Renders model-written HTML in a hidden window with JavaScript disabled, at the exact canvas
+// size, and returns a PNG for scoring. The HTML is written to a temp file (no data-URL limits).
+const os = require("node:os");
+async function renderHtml(html, width, height) {
+  const w = Math.max(64, Math.min(2000, Math.round(width))), h = Math.max(64, Math.min(4000, Math.round(height)));
+  const file = path.join(os.tmpdir(), `bagpack-render-${process.pid}-${Date.now()}.html`);
+  fs.writeFileSync(file, String(html));
+  const win = new BrowserWindow({ show: false, width: w, height: h, useContentSize: true, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false, partition: "render", zoomFactor: 1 } });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  try {
+    await Promise.race([win.loadFile(file), new Promise((r) => setTimeout(r, 12000))]);
+    await new Promise((r) => setTimeout(r, 900)); // web fonts
+    const png = (await win.webContents.capturePage({ x: 0, y: 0, width: w, height: h })).toPNG();
+    return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
+  } finally {
+    win.destroy();
+    fs.rm(file, () => {});
+  }
+}
+
 // ---------------- inbox for agents (MCP bag_throw) ----------------
 const MIME = { ".url": "text/uri-list", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
 function drainInbox() {
@@ -277,6 +299,7 @@ app.whenReady().then(() => {
 
   // full-app bridge
   ipcMain.handle("capture-url", (_e, url) => captureUrl(url));
+  ipcMain.handle("render-html", (_e, html, w, h) => renderHtml(html, w, h));
   ipcMain.on("sync-snapshot", (_e, json) => { const tmp = SNAPSHOT + ".tmp"; fs.writeFile(tmp, json, (err) => !err && fs.rename(tmp, SNAPSHOT, () => {})); });
   ipcMain.handle("snapshot-path", () => SNAPSHOT);
   ipcMain.handle("save-file", async (_e, name, data) => {
